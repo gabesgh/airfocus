@@ -37,7 +37,7 @@ jobs:
 
       # Signed ad hoc: no Apple Developer account needed.
       - name: Build
-        run: SIGN_IDENTITY=- BUILD_NUMBER="$GITHUB_RUN_NUMBER" ./scripts/build-app.sh
+        run: SIGN_IDENTITY=- ADHOC_CDHASH_REQUIREMENT=1 BUILD_NUMBER="$GITHUB_RUN_NUMBER" ./scripts/build-app.sh
 
       - name: Package
         run: |

@@ -5,6 +5,7 @@
 #   SIGN_IDENTITY=<sha1 or name>  sign with this certificate
 #   SIGN_IDENTITY=-               sign ad hoc (with an explicit designated requirement)
 #   VERSION=1.2.0 BUILD_NUMBER=7  stamp the version into Info.plist (the release workflow does)
+#   ADHOC_CDHASH_REQUIREMENT=1    ad hoc without the bundle-id requirement (the release workflow does)
 #
 # Without SIGN_IDENTITY, the first line of signing-identity.local (untracked) names the certificate.
 # Without either, the build is ad hoc. A real certificate keeps the designated requirement stable,
@@ -59,8 +60,14 @@ if [ "$IDENTITY" != "-" ] && ! security find-identity -v -p codesigning | grep -
 fi
 
 # Hardened runtime, no entitlements (an entitlement-bearing ad-hoc build gets SIGKILLed by AMFI).
-if [ "$IDENTITY" = "-" ]; then
-  # Ad-hoc: pin the DR to the bundle id, otherwise it is a cdhash that changes on every build.
+if [ "$IDENTITY" = "-" ] && [ "${ADHOC_CDHASH_REQUIREMENT:-0}" = "1" ]; then
+  # Ad-hoc release build: keep the default cdhash requirement. An identifier-only requirement is
+  # met by ANY ad-hoc binary that claims this bundle id, so it would inherit the Accessibility grant.
+  # install.sh resets the grants on update anyway, so pinning buys a release nothing.
+  codesign --force --options runtime --timestamp=none --sign - "$APP"
+elif [ "$IDENTITY" = "-" ]; then
+  # Ad-hoc dev build: pin the DR to the bundle id, otherwise it is a cdhash that changes on every
+  # build. Convenient locally, but any ad-hoc binary with this id then satisfies the grant.
   codesign --force --options runtime --timestamp=none --sign - \
     --requirements "=designated => identifier \"$BUNDLE_ID\"" "$APP"
 else
@@ -73,5 +80,5 @@ SIGN_INFO="$(codesign -dvv "$APP" 2>&1)"
 AUTHORITY="$(grep -m1 '^Authority=' <<< "$SIGN_INFO" || true)"
 echo "signed: ${AUTHORITY:-ad-hoc (Signature=adhoc)}"
 echo -n "designated requirement: "
-codesign -d -r- "$APP" 2>&1 | sed -n 's/^designated => //p'
+codesign -d -r- "$APP" 2>&1 | sed -n 's/^\(# \)\{0,1\}designated => //p'
 echo "built $APP"
