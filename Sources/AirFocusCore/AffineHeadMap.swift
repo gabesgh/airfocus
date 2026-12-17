@@ -23,6 +23,19 @@ public struct AffineHeadMap: Codable, Equatable, Sendable {
         self.a = a; self.b = b
     }
 
+    /// Decoding goes through the same shape check as `init(a:b:)`, but throws instead of trapping:
+    /// a stored calibration or a trace line with the wrong number of coefficients would otherwise
+    /// decode fine and crash later on `a[2]`.
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        let a = try c.decode([Double].self, forKey: .a)
+        let b = try c.decode([Double].self, forKey: .b)
+        guard a.count == 3, b.count == 3 else {
+            throw DecodingError.dataCorruptedError(forKey: .a, in: c, debugDescription: "an affine map needs 3 + 3 coefficients")
+        }
+        self.a = a; self.b = b
+    }
+
     /// Ridge-regularised fit on centred data. `ridge` is in degrees² per sample: it only bites in a
     /// direction whose angular spread is comparable to it (near-collinear points), where it pulls the
     /// slope towards zero instead of letting noise blow it up. The intercept is not penalised.

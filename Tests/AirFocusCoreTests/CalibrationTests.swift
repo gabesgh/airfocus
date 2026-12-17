@@ -232,3 +232,16 @@ final class CalibrationPlanTests: XCTestCase {
                                                 CGPoint(x: 1020, y: 500), CGPoint(x: 1010, y: 900)])
     }
 }
+
+final class AffineHeadMapDecodingTests: XCTestCase {
+    func testDecodeRejectsWrongCoefficientCount() {
+        let bad = Data(#"{"a":[1,2],"b":[1,2,3]}"#.utf8)
+        XCTAssertThrowsError(try JSONDecoder().decode(AffineHeadMap.self, from: bad))
+    }
+
+    func testDecodeRoundTrips() throws {
+        let map = AffineHeadMap(a: [1, 2, 3], b: [4, 5, 6])
+        let data = try JSONEncoder().encode(map)
+        XCTAssertEqual(try JSONDecoder().decode(AffineHeadMap.self, from: data), map)
+    }
+}
